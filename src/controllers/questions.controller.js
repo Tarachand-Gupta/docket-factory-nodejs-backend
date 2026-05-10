@@ -1,19 +1,17 @@
-const { pool } = require('../config/db');
+const { prisma } = require('../config/db');
+
+const ownProject = (id, userId) =>
+  prisma.project.findFirst({ where: { id: Number(id), user_id: userId }, select: { id: true } });
 
 const getQuestions = async (req, res) => {
   try {
-    // Verify the project belongs to the requesting user
-    const [project] = await pool.query(
-      'SELECT id FROM projects WHERE id = ? AND user_id = ?',
-      [req.params.projectId, req.user.id]
-    );
-    if (project.length === 0)
-      return res.status(404).json({ message: 'Project not found' });
+    const project = await ownProject(req.params.projectId, req.user.id);
+    if (!project) return res.status(404).json({ message: 'Project not found' });
 
-    const [rows] = await pool.query(
-      'SELECT * FROM project_questions WHERE project_id = ? ORDER BY question_order ASC',
-      [req.params.projectId]
-    );
+    const rows = await prisma.projectQuestion.findMany({
+      where: { project_id: project.id },
+      orderBy: { question_order: 'asc' },
+    });
     res.json(rows);
   } catch (err) {
     console.error(err);
@@ -24,32 +22,28 @@ const getQuestions = async (req, res) => {
 const saveQuestion = async (req, res) => {
   try {
     const { question, answer, question_order } = req.body;
-    const projectId = req.params.projectId;
+    const project = await ownProject(req.params.projectId, req.user.id);
+    if (!project) return res.status(404).json({ message: 'Project not found' });
 
-    // Verify the project belongs to the requesting user
-    const [project] = await pool.query(
-      'SELECT id FROM projects WHERE id = ? AND user_id = ?',
-      [projectId, req.user.id]
-    );
-    if (project.length === 0)
-      return res.status(404).json({ message: 'Project not found' });
+    // Upsert by (project_id, question_order)
+    const existing = await prisma.projectQuestion.findFirst({
+      where: { project_id: project.id, question_order: Number(question_order) },
+      select: { id: true },
+    });
 
-    // Upsert — update if same order exists, else insert
-    const [existing] = await pool.query(
-      'SELECT id FROM project_questions WHERE project_id = ? AND question_order = ?',
-      [projectId, question_order]
-    );
-
-    if (existing.length > 0) {
-      await pool.query(
-        'UPDATE project_questions SET question = ?, answer = ? WHERE id = ?',
-        [question, answer, existing[0].id]
-      );
+    if (existing) {
+      await prisma.projectQuestion.update({
+        where: { id: existing.id },
+        data: { question, answer },
+      });
     } else {
-      await pool.query(
-        'INSERT INTO project_questions (project_id, question, answer, question_order) VALUES (?, ?, ?, ?)',
-        [projectId, question, answer, question_order]
-      );
+      await prisma.projectQuestion.create({
+        data: {
+          project_id: project.id,
+          question, answer,
+          question_order: Number(question_order),
+        },
+      });
     }
 
     res.json({ message: 'Question saved' });

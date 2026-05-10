@@ -1,15 +1,20 @@
-const { pool } = require('../config/db');
+const { prisma } = require('../config/db');
 const cloudinary = require('../config/cloudinary');
+
+const PROFILE_SELECT = {
+  id: true, first_name: true, last_name: true, email: true, phone: true,
+  company_name: true, credits: true, avatar_url: true,
+  is_email_verified: true, created_at: true,
+};
 
 const getProfile = async (req, res) => {
   try {
-    const [rows] = await pool.query(
-      'SELECT id, first_name, last_name, email, phone, company_name, credits, avatar_url, is_email_verified, created_at FROM users WHERE id = ?',
-      [req.user.id]
-    );
-    if (rows.length === 0)
-      return res.status(404).json({ message: 'User not found' });
-    res.json(rows[0]);
+    const user = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: PROFILE_SELECT,
+    });
+    if (!user) return res.status(404).json({ message: 'User not found' });
+    res.json(user);
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Server error' });
@@ -28,10 +33,10 @@ const updateProfile = async (req, res) => {
     if (company_name && company_name.length > 150)
       return res.status(400).json({ message: 'Company name must be 150 characters or less' });
 
-    await pool.query(
-      'UPDATE users SET first_name = ?, last_name = ?, phone = ?, company_name = ? WHERE id = ?',
-      [first_name, last_name, phone || null, company_name || null, req.user.id]
-    );
+    await prisma.user.update({
+      where: { id: req.user.id },
+      data: { first_name, last_name, phone: phone || null, company_name: company_name || null },
+    });
     res.json({ message: 'Profile updated' });
   } catch (err) {
     console.error(err);
@@ -39,13 +44,10 @@ const updateProfile = async (req, res) => {
   }
 };
 
-// Upload avatar — accepts multipart/form-data with field "avatar"
-// Uses Cloudinary upload_stream so we don't need multer storage config here
 const uploadAvatar = async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ message: 'No image file provided' });
 
-    // Upload buffer to Cloudinary
     const result = await new Promise((resolve, reject) => {
       const stream = cloudinary.uploader.upload_stream(
         {
@@ -53,18 +55,15 @@ const uploadAvatar = async (req, res) => {
           transformation: [{ width: 200, height: 200, crop: 'fill', gravity: 'face' }],
           allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
         },
-        (error, result) => {
-          if (error) reject(error);
-          else resolve(result);
-        }
+        (error, result) => error ? reject(error) : resolve(result),
       );
       stream.end(req.file.buffer);
     });
 
-    await pool.query(
-      'UPDATE users SET avatar_url = ? WHERE id = ?',
-      [result.secure_url, req.user.id]
-    );
+    await prisma.user.update({
+      where: { id: req.user.id },
+      data: { avatar_url: result.secure_url },
+    });
 
     res.json({ message: 'Avatar updated', avatar_url: result.secure_url });
   } catch (err) {

@@ -1,0 +1,206 @@
+// Docket Factory — Node.js backend schema.
+// Snake_case column names are preserved via @map so existing API
+// response shapes stay byte-identical with the previous mysql2 code.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              Int       @id @default(autoincrement())
+  first_name      String    @db.VarChar(50)
+  last_name       String    @db.VarChar(50)
+  email           String    @unique @db.VarChar(150)
+  phone           String?   @db.VarChar(20)
+  company_name    String?   @db.VarChar(150)
+  password        String    @db.VarChar(255)
+  is_email_verified Boolean @default(false)
+  is_phone_verified Boolean @default(false)
+  credits         Decimal   @default(0.00) @db.Decimal(10, 2)
+  avatar_url      String?   @db.VarChar(500)
+  created_at      DateTime  @default(now()) @db.Timestamp(6)
+  updated_at      DateTime  @default(now()) @updatedAt @db.Timestamp(6)
+
+  otps                Otp[]
+  onboarding          Onboarding?
+  workspaces          Workspace[]
+  projects            Project[]
+  credit_transactions CreditTransaction[]
+  payments            Payment[]
+  wishlist            Wishlist[]
+  project_audio       ProjectAudio[]
+
+  @@index([email], name: "idx_users_email")
+  @@map("users")
+}
+
+model Otp {
+  id         Int      @id @default(autoincrement())
+  user_id    Int
+  otp        String   @db.VarChar(10)
+  type       String   @db.VarChar(10) // 'email' | 'phone'
+  expires_at DateTime @db.Timestamp(6)
+  used       Boolean  @default(false)
+  created_at DateTime @default(now()) @db.Timestamp(6)
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, type], name: "idx_otps_user_type")
+  @@map("otps")
+}
+
+model Onboarding {
+  id              Int      @id @default(autoincrement())
+  user_id         Int      @unique
+  project_type    String?  @db.VarChar(255)
+  scenes_elements String?
+  ai_assistance   String?  @db.VarChar(255)
+  completed       Boolean  @default(false)
+  created_at      DateTime @default(now()) @db.Timestamp(6)
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("onboarding")
+}
+
+model Workspace {
+  id          Int      @id @default(autoincrement())
+  user_id     Int
+  name        String   @db.VarChar(150)
+  description String?
+  created_at  DateTime @default(now()) @db.Timestamp(6)
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamp(6)
+
+  user     User      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  projects Project[]
+
+  @@index([user_id], name: "idx_workspaces_user")
+  @@map("workspaces")
+}
+
+model Project {
+  id                 Int      @id @default(autoincrement())
+  workspace_id       Int
+  user_id            Int
+  name               String   @db.VarChar(150)
+  script_text        String?
+  additional_notes   String?
+  transcription_text String?
+  script_pdf_url     String?  @db.VarChar(500)
+  audio_url          String?  @db.VarChar(500)
+  status             String   @default("draft") @db.VarChar(20) // draft|processing|completed|failed
+  created_at         DateTime @default(now()) @db.Timestamp(6)
+  updated_at         DateTime @default(now()) @updatedAt @db.Timestamp(6)
+
+  workspace Workspace          @relation(fields: [workspace_id], references: [id], onDelete: Cascade)
+  user      User               @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  questions ProjectQuestion[]
+  audio     ProjectAudio[]
+  wishlist  Wishlist[]
+
+  @@index([workspace_id, user_id], name: "idx_projects_ws_user")
+  @@index([user_id], name: "idx_projects_user")
+  @@map("projects")
+}
+
+model ProjectQuestion {
+  id             Int      @id @default(autoincrement())
+  project_id     Int
+  question       String
+  answer         String?
+  question_order Int      @default(0)
+  created_at     DateTime @default(now()) @db.Timestamp(6)
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@index([project_id], name: "idx_questions_project")
+  @@map("project_questions")
+}
+
+model CreditTransaction {
+  id           Int      @id @default(autoincrement())
+  user_id      Int
+  action       String   @db.VarChar(255)
+  project_id   Int?
+  credits_used Decimal  @db.Decimal(10, 2)
+  type         String   @db.VarChar(10) // 'debit' | 'credit'
+  status       String   @default("completed") @db.VarChar(20)
+  created_at   DateTime @default(now()) @db.Timestamp(6)
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id], name: "idx_credit_tx_user")
+  @@map("credit_transactions")
+}
+
+model Payment {
+  id                  Int      @id @default(autoincrement())
+  user_id             Int
+  razorpay_order_id   String?  @db.VarChar(255)
+  razorpay_payment_id String?  @db.VarChar(255)
+  plan_name           String?  @db.VarChar(100)
+  amount              Decimal  @db.Decimal(10, 2)
+  credits_purchased   Decimal  @db.Decimal(10, 2)
+  payment_method      String?  @db.VarChar(50)
+  status              String   @default("pending") @db.VarChar(20)
+  created_at          DateTime @default(now()) @db.Timestamp(6)
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id], name: "idx_payments_user")
+  @@index([razorpay_order_id], name: "idx_payments_order")
+  @@map("payments")
+}
+
+model CreditPlan {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(100)
+  credits     Decimal  @db.Decimal(10, 2)
+  price       Decimal  @db.Decimal(10, 2)
+  description String?
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now()) @db.Timestamp(6)
+
+  @@map("credit_plans")
+}
+
+model Wishlist {
+  id          Int      @id @default(autoincrement())
+  user_id     Int
+  project_id  Int
+  image_url   String?  @db.VarChar(500)
+  image_index Int      @default(0)
+  question_id String?  @db.VarChar(100)
+  tags        String?  @db.VarChar(255)
+  created_at  DateTime @default(now()) @db.Timestamp(6)
+
+  user    User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id], name: "idx_wishlist_user")
+  @@map("wishlist")
+}
+
+model ProjectAudio {
+  id                 Int      @id @default(autoincrement())
+  project_id         Int
+  user_id            Int
+  file_name          String?  @db.VarChar(255)
+  audio_url          String   @db.VarChar(500)
+  transcription_text String?
+  python_job_id      String?  @db.VarChar(255)
+  status             String   @default("pending") @db.VarChar(20)
+  created_at         DateTime @default(now()) @db.Timestamp(6)
+  updated_at         DateTime @default(now()) @updatedAt @db.Timestamp(6)
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([project_id], name: "idx_project_audio_proj")
+  @@map("project_audio")
+}
