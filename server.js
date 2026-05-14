@@ -20,6 +20,8 @@ WARN_ENV.forEach(k => {
 });
 
 const { connectDB } = require('./src/config/db');
+const { logger } = require('./src/utils/logger');
+const { requestLogger, errorLogger } = require('./src/middleware/requestLogger');
 
 const authRoutes       = require('./src/routes/auth.routes');
 const workspaceRoutes  = require('./src/routes/workspace.routes');
@@ -72,6 +74,9 @@ app.use((req, res, next) => {
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// ── Request/response JSONL logging (mirrors Python backend) ─
+app.use(requestLogger);
+
 // ── Rate limiters ──────────────────────────────────────────
 // Strict: login & register — 10 attempts per 15 min per IP
 const authLimiter = rateLimit({
@@ -110,8 +115,43 @@ app.get('/api/health', (req, res) => res.json({ status: 'ok', message: 'Docket F
 
 app.use((req, res) => res.status(404).json({ message: 'Route not found' }));
 
+// ── Centralized error handler — logs to JSONL, then responds ─
+app.use(errorLogger);
+app.use((err, req, res, _next) => {
+  if (res.headersSent) return;
+  res.status(err.status || 500).json({ message: err.message || 'Internal server error' });
+});
+
+// ── Crash safety nets ──────────────────────────────────────
+process.on('unhandledRejection', (reason) => {
+  logger.logEvent({
+    api: 'system',
+    event: 'unhandled_rejection',
+    request_id: null,
+    status: 'error',
+    error: { message: reason?.message || String(reason), stack: reason?.stack || null },
+  });
+});
+process.on('uncaughtException', (err) => {
+  logger.logEvent({
+    api: 'system',
+    event: 'uncaught_exception',
+    request_id: null,
+    status: 'error',
+    error: { message: err.message, stack: err.stack, name: err.name },
+  });
+});
+
 const PORT = process.env.PORT || 5000;
 
 connectDB().then(() => {
-  app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
+  app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`);
+    logger.logEvent({
+      api: 'system',
+      event: 'server_started',
+      request_id: null,
+      payload_meta: { port: Number(PORT), node_env: process.env.NODE_ENV || 'development' },
+    });
+  });
 });

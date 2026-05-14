@@ -158,6 +158,7 @@ const getMe = async (req, res) => {
       select: {
         id: true, first_name: true, last_name: true, email: true, phone: true,
         company_name: true, credits: true, avatar_url: true,
+        billing_info: true, gstin: true,
         is_email_verified: true, created_at: true,
       },
     });

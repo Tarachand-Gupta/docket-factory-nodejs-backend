@@ -1,0 +1,529 @@
+{
+  "info": {
+    "name": "DocketAI — Node Backend",
+    "description": "Express + Prisma API for the DocketAI platform.\n\n**Setup**\n1. Import this collection into Postman.\n2. Set the collection variables (Variables tab):\n   - `baseUrl` — e.g. `http://localhost:5001/api`\n   - `token` — paste the JWT returned by `Auth / Login` (auto-stored if you run the request).\n3. All non-auth routes inherit Bearer auth from the collection.\n\nMatches `API.md`. Path params (`:projectId`, `:audioId`, etc.) are bound to collection variables so you can change them in one place.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_postman_id": "docketai-node-backend"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "baseUrl",     "value": "http://localhost:5001/api" },
+    { "key": "token",       "value": "" },
+    { "key": "workspaceId", "value": "1" },
+    { "key": "projectId",   "value": "1" },
+    { "key": "audioId",     "value": "1" },
+    { "key": "docId",       "value": "1" },
+    { "key": "questionId",  "value": "1" },
+    { "key": "wishlistId",  "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/auth/register", "host": ["{{baseUrl}}"], "path": ["auth", "register"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Jane\",\n  \"last_name\": \"Doe\",\n  \"email\": \"jane@example.com\",\n  \"password\": \"secret123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Auto-store JWT for downstream requests",
+                  "try {",
+                  "  const data = pm.response.json();",
+                  "  if (data && data.token) {",
+                  "    pm.collectionVariables.set('token', data.token);",
+                  "    console.log('Saved token to {{token}}');",
+                  "  }",
+                  "} catch (e) { /* ignore */ }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"jane@example.com\",\n  \"password\": \"secret123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Verify OTP",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/auth/verify-otp", "host": ["{{baseUrl}}"], "path": ["auth", "verify-otp"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"jane@example.com\",\n  \"otp\": \"123456\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Resend OTP",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/auth/resend-otp", "host": ["{{baseUrl}}"], "path": ["auth", "resend-otp"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"jane@example.com\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/auth/forgot-password", "host": ["{{baseUrl}}"], "path": ["auth", "forgot-password"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"jane@example.com\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/auth/reset-password", "host": ["{{baseUrl}}"], "path": ["auth", "reset-password"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"jane@example.com\",\n  \"otp\": \"123456\",\n  \"newPassword\": \"newsecret123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/auth/me", "host": ["{{baseUrl}}"], "path": ["auth", "me"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Profile",
+      "item": [
+        {
+          "name": "Get Profile",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/profile", "host": ["{{baseUrl}}"], "path": ["profile"] }
+          }
+        },
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/profile", "host": ["{{baseUrl}}"], "path": ["profile"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Jane\",\n  \"last_name\": \"Doe\",\n  \"phone\": \"9999999999\",\n  \"company_name\": \"Acme\",\n  \"billing_info\": \"Acme Pvt Ltd, 123 Main St\",\n  \"gstin\": \"22AAAAA0000A1Z5\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Upload Avatar",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/profile/avatar", "host": ["{{baseUrl}}"], "path": ["profile", "avatar"] },
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "avatar", "type": "file", "src": [] }]
+            },
+            "description": "Multipart. Field name: `avatar`. JPG/PNG/WebP, ≤5 MB."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Workspaces",
+      "item": [
+        {
+          "name": "List Workspaces",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/workspaces", "host": ["{{baseUrl}}"], "path": ["workspaces"] }
+          }
+        },
+        {
+          "name": "Create Workspace",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/workspaces", "host": ["{{baseUrl}}"], "path": ["workspaces"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"My Workspace\",\n  \"description\": \"Personal projects\",\n  \"icon\": \"🎬\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Workspace",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/workspaces/{{workspaceId}}", "host": ["{{baseUrl}}"], "path": ["workspaces", "{{workspaceId}}"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Renamed Workspace\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete Workspace",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/workspaces/{{workspaceId}}", "host": ["{{baseUrl}}"], "path": ["workspaces", "{{workspaceId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Projects",
+      "item": [
+        {
+          "name": "List Projects (in workspace)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/projects/workspace/{{workspaceId}}?page=1&limit=12",
+              "host": ["{{baseUrl}}"],
+              "path": ["projects", "workspace", "{{workspaceId}}"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "12" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Project",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/projects/workspace/{{workspaceId}}", "host": ["{{baseUrl}}"], "path": ["projects", "workspace", "{{workspaceId}}"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"My Film\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Project",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}", "host": ["{{baseUrl}}"], "path": ["projects", "{{projectId}}"] }
+          }
+        },
+        {
+          "name": "Delete Project",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}", "host": ["{{baseUrl}}"], "path": ["projects", "{{projectId}}"] }
+          }
+        },
+        {
+          "name": "Save Script",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}/script", "host": ["{{baseUrl}}"], "path": ["projects", "{{projectId}}", "script"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"script_text\": \"INT. ROOM - DAY...\",\n  \"additional_notes\": null\n}"
+            }
+          }
+        },
+        {
+          "name": "Update Project Status",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}/status", "host": ["{{baseUrl}}"], "path": ["projects", "{{projectId}}", "status"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"questions_ready\"\n}"
+            },
+            "description": "Valid: draft | processing | questions_ready | in_progress | completed | failed"
+          }
+        },
+        {
+          "name": "Audio — Upload",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}/upload-audio", "host": ["{{baseUrl}}"], "path": ["projects", "{{projectId}}", "upload-audio"] },
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "file", "type": "file", "src": [] }]
+            },
+            "description": "Multipart. Field name: `file`."
+          }
+        },
+        {
+          "name": "Audio — List",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}/audio", "host": ["{{baseUrl}}"], "path": ["projects", "{{projectId}}", "audio"] }
+          }
+        },
+        {
+          "name": "Audio — Transcribe",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}/audio/{{audioId}}/transcribe", "host": ["{{baseUrl}}"], "path": ["projects", "{{projectId}}", "audio", "{{audioId}}", "transcribe"] }
+          }
+        },
+        {
+          "name": "Audio — Poll Transcription",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}/audio/{{audioId}}/transcription", "host": ["{{baseUrl}}"], "path": ["projects", "{{projectId}}", "audio", "{{audioId}}", "transcription"] }
+          }
+        },
+        {
+          "name": "PDF — Upload",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}/upload-pdf", "host": ["{{baseUrl}}"], "path": ["projects", "{{projectId}}", "upload-pdf"] },
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "file", "type": "file", "src": [] }]
+            },
+            "description": "Multipart. Field name: `file`. Triggers Python extraction immediately."
+          }
+        },
+        {
+          "name": "PDF — List Documents",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}/documents", "host": ["{{baseUrl}}"], "path": ["projects", "{{projectId}}", "documents"] }
+          }
+        },
+        {
+          "name": "PDF — Poll Extraction",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}/documents/{{docId}}/extraction", "host": ["{{baseUrl}}"], "path": ["projects", "{{projectId}}", "documents", "{{docId}}", "extraction"] }
+          }
+        },
+        {
+          "name": "PDF — Delete Document",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}/documents/{{docId}}", "host": ["{{baseUrl}}"], "path": ["projects", "{{projectId}}", "documents", "{{docId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Onboarding",
+      "item": [
+        {
+          "name": "Get Onboarding",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/onboarding", "host": ["{{baseUrl}}"], "path": ["onboarding"] }
+          }
+        },
+        {
+          "name": "Save Onboarding",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/onboarding", "host": ["{{baseUrl}}"], "path": ["onboarding"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"project_type\": \"short_film\",\n  \"scenes_elements\": [\"dialogue\", \"action\"],\n  \"ai_assistance\": \"high\",\n  \"completed\": true\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Questions",
+      "item": [
+        {
+          "name": "List Questions",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}/questions", "host": ["{{baseUrl}}"], "path": ["projects", "{{projectId}}", "questions"] }
+          }
+        },
+        {
+          "name": "Prep Questions",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}/questions/prep", "host": ["{{baseUrl}}"], "path": ["projects", "{{projectId}}", "questions", "prep"] }
+          }
+        },
+        {
+          "name": "Next Question",
+          "request": {
+            "method": "POST",
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}/questions/next", "host": ["{{baseUrl}}"], "path": ["projects", "{{projectId}}", "questions", "next"] }
+          }
+        },
+        {
+          "name": "Save Answer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/projects/{{projectId}}/questions", "host": ["{{baseUrl}}"], "path": ["projects", "{{projectId}}", "questions"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question_order\": 4,\n  \"answer\": \"thumb_4_2,thumb_4_5\",\n  \"selected_thumbnails\": [\"thumb_4_2\", \"thumb_4_5\"]\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Credits & Payments",
+      "item": [
+        {
+          "name": "Balance",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/credits/balance", "host": ["{{baseUrl}}"], "path": ["credits", "balance"] }
+          }
+        },
+        {
+          "name": "Plans",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/credits/plans", "host": ["{{baseUrl}}"], "path": ["credits", "plans"] }
+          }
+        },
+        {
+          "name": "Purchase",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/credits/purchase", "host": ["{{baseUrl}}"], "path": ["credits", "purchase"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan_id\": 1\n}"
+            }
+          }
+        },
+        {
+          "name": "Verify Payment",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/credits/verify", "host": ["{{baseUrl}}"], "path": ["credits", "verify"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"razorpay_order_id\": \"order_xxx\",\n  \"razorpay_payment_id\": \"pay_xxx\",\n  \"razorpay_signature\": \"sig_xxx\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Transactions",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/credits/transactions?page=1&limit=12",
+              "host": ["{{baseUrl}}"],
+              "path": ["credits", "transactions"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "12" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Razorpay Webhook",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",          "value": "application/json" },
+              { "key": "x-razorpay-signature",  "value": "<computed signature>" }
+            ],
+            "url": { "raw": "{{baseUrl}}/credits/webhook", "host": ["{{baseUrl}}"], "path": ["credits", "webhook"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event\": \"payment.captured\",\n  \"payload\": { }\n}"
+            },
+            "description": "Razorpay-only. Signature is verified against the raw request bytes."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Wishlist",
+      "item": [
+        {
+          "name": "List Wishlist",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/wishlist", "host": ["{{baseUrl}}"], "path": ["wishlist"] }
+          }
+        },
+        {
+          "name": "Add to Wishlist",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/wishlist", "host": ["{{baseUrl}}"], "path": ["wishlist"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"project_id\": {{projectId}},\n  \"image_url\": \"https://...\",\n  \"image_index\": 0,\n  \"question_id\": {{questionId}},\n  \"tags\": [\"warm\", \"golden-hour\"]\n}"
+            }
+          }
+        },
+        {
+          "name": "Remove from Wishlist",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/wishlist/{{wishlistId}}", "host": ["{{baseUrl}}"], "path": ["wishlist", "{{wishlistId}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] }
+          }
+        }
+      ]
+    }
+  ]
+}

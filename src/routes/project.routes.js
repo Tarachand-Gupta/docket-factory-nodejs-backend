@@ -14,6 +14,9 @@ const {
   transcribeAudio,
   getTranscription,
   getProjectAudio,
+  getProjectDocuments,
+  deleteProjectDocument,
+  getDocumentExtraction,
 } = require('../controllers/project.controller');
 
 router.get('/workspace/:workspaceId', protect, getProjects);
@@ -22,6 +25,9 @@ router.get('/:id', protect, getProject);
 router.post('/:id/upload-pdf',   protect, uploadPDF.single('file'),   uploadScript,     handleUploadError);
 router.post('/:id/upload-audio', protect, uploadAudio.single('file'), uploadAudioFile,  handleUploadError);
 router.get('/:id/audio', protect, getProjectAudio);
+router.get('/:id/documents', protect, getProjectDocuments);
+router.get('/:id/documents/:docId/extraction', protect, getDocumentExtraction);
+router.delete('/:id/documents/:docId', protect, deleteProjectDocument);
 
 router.put('/:id/script', protect, updateScriptText);
 router.put('/:id/status', protect, updateProjectStatus);
