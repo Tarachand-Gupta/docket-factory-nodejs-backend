@@ -42,14 +42,19 @@ app.use(helmet({
 }));
 
 // ── CORS ───────────────────────────────────────────────────
-// Fail loudly in production if CLIENT_URL is not set
-const allowedOrigin = process.env.CLIENT_URL;
-if (!allowedOrigin && process.env.NODE_ENV === 'production') {
+// CLIENT_URL accepts a single origin or a comma-separated list.
+// Fail loudly in production if CLIENT_URL is not set.
+const clientUrlEnv = process.env.CLIENT_URL;
+if (!clientUrlEnv && process.env.NODE_ENV === 'production') {
   console.error('[FATAL] CLIENT_URL must be set in production to configure CORS.');
   process.exit(1);
 }
+const allowedOrigins = (clientUrlEnv || 'http://localhost:5173')
+  .split(',')
+  .map(o => o.trim())
+  .filter(Boolean);
 app.use(cors({
-  origin: allowedOrigin || 'http://localhost:5173',
+  origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
   credentials: true,
 }));
 
