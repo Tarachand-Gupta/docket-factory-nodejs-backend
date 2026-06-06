@@ -31,6 +31,7 @@ const creditsRoutes    = require('./src/routes/credits.routes');
 const profileRoutes    = require('./src/routes/profile.routes');
 const questionsRoutes  = require('./src/routes/questions.routes');
 const wishlistRoutes   = require('./src/routes/wishlist.routes');
+const personalityRoutes = require('./src/routes/personality.routes');
 
 const app = express();
 
@@ -115,6 +116,7 @@ app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/credits',    creditsRoutes);
 app.use('/api/profile',    profileRoutes);
 app.use('/api/wishlist',   wishlistRoutes);
+app.use('/api/personality', personalityRoutes);
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok', message: 'Docket Factory API running' }));
 
