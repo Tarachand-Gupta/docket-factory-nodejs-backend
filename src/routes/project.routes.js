@@ -18,6 +18,7 @@ const {
   deleteProjectDocument,
   getDocumentExtraction,
 } = require('../controllers/project.controller');
+const { getProjectScenes } = require('../controllers/scenes.controller');
 
 router.get('/workspace/:workspaceId', protect, getProjects);
 router.post('/workspace/:workspaceId', protect, createProject);
@@ -26,6 +27,8 @@ router.post('/:id/upload-pdf',   protect, uploadPDF.single('file'),   uploadScri
 router.post('/:id/upload-audio', protect, uploadAudio.single('file'), uploadAudioFile,  handleUploadError);
 router.get('/:id/audio', protect, getProjectAudio);
 router.get('/:id/documents', protect, getProjectDocuments);
+// Real RAG output: retrieve + re-rank the reference bank for this project's script.
+router.get('/:id/scenes', protect, getProjectScenes);
 router.get('/:id/documents/:docId/extraction', protect, getDocumentExtraction);
 router.delete('/:id/documents/:docId', protect, deleteProjectDocument);
 
