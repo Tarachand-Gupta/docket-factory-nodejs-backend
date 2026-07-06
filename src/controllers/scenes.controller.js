@@ -81,7 +81,7 @@ const getProjectScenes = async (req, res) => {
       });
     }
 
-    const topK = Math.min(8, Math.max(1, parseInt(req.query.top_k, 10) || 4));
+    const topK = Math.min(10, Math.max(1, parseInt(req.query.top_k, 10) || 4));
     const key = cacheKey(scriptText, topK);
     const cached = sceneCache.get(project.id);
     if (!req.query.refresh && cached && cached.key === key) {
