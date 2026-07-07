@@ -58,7 +58,56 @@ async function pollJob(jobId, { timeoutMs = 90000, intervalMs = 1500 } = {}) {
   throw new Error(`Timed out waiting for Python job ${jobId}`);
 }
 
-// ── GET /api/projects/:id/scenes?refresh=1&top_k=4 ─────────────────
+// Resolve the script text for a project (latest extracted PDF, else pasted script).
+async function getProjectScript(projectId) {
+  const doc = await prisma.projectDocument.findFirst({
+    where: { project_id: projectId, status: 'completed', NOT: { extracted_text: null } },
+    orderBy: { created_at: 'desc' },
+    select: { extracted_text: true },
+  });
+  return doc?.extracted_text || null;
+}
+
+// Compute (or serve cached) scene suggestions for a project. Reused by the
+// Preview scenes endpoint AND by questions/prep (which materialises the
+// 14-question selection flow from the same ranked results).
+async function computeScenes(project, userId, topK, { refresh = false } = {}) {
+  const scriptText = ((await getProjectScript(project.id)) || project.script_text || '').trim();
+  if (!scriptText) {
+    const err = new Error('No script found for this project. Upload a PDF or add script text first.');
+    err.status = 400;
+    throw err;
+  }
+
+  const key = cacheKey(scriptText, topK);
+  const cached = sceneCache.get(project.id);
+  if (!refresh && cached && cached.key === key) {
+    return { ...cached.result, cached: true };
+  }
+
+  // 1) Materialise a Python Document from the raw script text.
+  const docJob = await postJson('/document/process', {
+    raw_text: scriptText,
+    workspace_id: String(project.workspace_id),
+    request_id: `scenes_doc_${project.id}`,
+  });
+  const docResult = await pollJob(docJob.job_id, { timeoutMs: 60000 });
+  const documentId = docResult.document_id;
+
+  // 2) Retrieve + re-rank the reference bank, biased by the director profile.
+  const sceneJob = await postJson('/scene/suggest', {
+    user_id: String(userId),
+    document_id: documentId,
+    top_k: topK,
+    request_id: `scenes_${project.id}`,
+  });
+  const sceneResult = await pollJob(sceneJob.job_id, { timeoutMs: 90000 });
+
+  sceneCache.set(project.id, { result: sceneResult, key });
+  return { ...sceneResult, cached: false };
+}
+
+// ── GET /api/projects/:id/scenes?refresh=1&top_k=10 ────────────────
 const getProjectScenes = async (req, res) => {
   try {
     const project = await prisma.project.findFirst({
@@ -67,54 +116,17 @@ const getProjectScenes = async (req, res) => {
     });
     if (!project) return res.status(404).json({ message: 'Project not found' });
 
-    // Prefer the most recent successfully-extracted PDF; fall back to the
-    // script the director typed/pasted into the editor.
-    const doc = await prisma.projectDocument.findFirst({
-      where: { project_id: project.id, status: 'completed', NOT: { extracted_text: null } },
-      orderBy: { created_at: 'desc' },
-      select: { extracted_text: true },
-    });
-    const scriptText = (doc?.extracted_text || project.script_text || '').trim();
-    if (!scriptText) {
-      return res.status(400).json({
-        message: 'No script found for this project. Upload a PDF or add script text first.',
-      });
-    }
-
-    const topK = Math.min(10, Math.max(1, parseInt(req.query.top_k, 10) || 4));
-    const key = cacheKey(scriptText, topK);
-    const cached = sceneCache.get(project.id);
-    if (!req.query.refresh && cached && cached.key === key) {
-      return res.json({ ...cached.result, cached: true });
-    }
-
-    // 1) Materialise a Python Document from the raw script text.
-    const docJob = await postJson('/document/process', {
-      raw_text: scriptText,
-      workspace_id: String(project.workspace_id),
-      request_id: `scenes_doc_${project.id}`,
-    });
-    const docResult = await pollJob(docJob.job_id, { timeoutMs: 60000 });
-    const documentId = docResult.document_id;
-
-    // 2) Retrieve + re-rank the reference bank, biased by the director profile.
-    const sceneJob = await postJson('/scene/suggest', {
-      user_id: String(req.user.id),
-      document_id: documentId,
-      top_k: topK,
-      request_id: `scenes_${project.id}`,
-    });
-    const sceneResult = await pollJob(sceneJob.job_id, { timeoutMs: 90000 });
-
-    sceneCache.set(project.id, { result: sceneResult, key });
-    res.json({ ...sceneResult, cached: false });
+    // Up to 50 per parameter — the deep ranking that Load More pages through.
+    const topK = Math.min(50, Math.max(1, parseInt(req.query.top_k, 10) || 4));
+    const result = await computeScenes(project, req.user.id, topK, { refresh: !!req.query.refresh });
+    res.json(result);
   } catch (err) {
     console.error('Scene suggestion failed:', err.message);
-    res.status(502).json({
-      message: 'Scene generation is unavailable right now. Please try again.',
+    res.status(err.status || 502).json({
+      message: err.status === 400 ? err.message : 'Scene generation is unavailable right now. Please try again.',
       detail: err.message,
     });
   }
 };
 
-module.exports = { getProjectScenes };
+module.exports = { getProjectScenes, computeScenes };
