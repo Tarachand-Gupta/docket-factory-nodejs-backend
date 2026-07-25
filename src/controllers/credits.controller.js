@@ -80,6 +80,81 @@ const getCreditHistory = async (req, res) => {
   }
 };
 
+// ── Deduct credits ─────────────────────────────────────────
+// Call this from the frontend (or any service) at the moment a
+// credit-consuming action succeeds — scene generation, profiling,
+// export, etc. The deduction is atomic and concurrency-safe: the
+// balance is guarded with a `gte` check inside the update, so two
+// simultaneous requests can never overdraw the account.
+//
+// Body: { amount: number (>0), action: string, project_id?: number }
+// 402 is returned when the user does not have enough credits.
+const deductCredits = async (req, res) => {
+  try {
+    const { amount, action, project_id } = req.body;
+
+    const credits = Number(amount);
+    if (!Number.isFinite(credits) || credits <= 0) {
+      return res.status(400).json({ message: 'A positive `amount` (credits to deduct) is required.' });
+    }
+    if (!action || typeof action !== 'string' || !action.trim()) {
+      return res.status(400).json({ message: 'An `action` label is required (what the credits are spent on).' });
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      // Guarded decrement — only matches (and updates) the row if the
+      // user still has at least `credits` left, so the balance can
+      // never go negative under concurrent deductions.
+      const updated = await tx.user.updateMany({
+        where: { id: req.user.id, credits: { gte: credits } },
+        data:  { credits: { decrement: credits } },
+      });
+
+      if (updated.count === 0) return { ok: false };
+
+      const txn = await tx.creditTransaction.create({
+        data: {
+          user_id:      req.user.id,
+          action:       action.trim(),
+          project_id:   project_id ? Number(project_id) : null,
+          credits_used: credits,
+          type:         'debit',
+          status:       'completed',
+        },
+      });
+
+      const user = await tx.user.findUnique({
+        where: { id: req.user.id },
+        select: { credits: true },
+      });
+
+      return { ok: true, txn, credits_left: user?.credits ?? 0 };
+    });
+
+    if (!result.ok) {
+      const user = await prisma.user.findUnique({
+        where: { id: req.user.id },
+        select: { credits: true },
+      });
+      return res.status(402).json({
+        message:          'Insufficient credits',
+        credits_left:     user?.credits ?? 0,
+        credits_required: credits,
+      });
+    }
+
+    res.json({
+      message:          'Credits deducted',
+      transaction_id:   result.txn.id,
+      credits_deducted: credits,
+      credits_left:     result.credits_left,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
 const createOrder = async (req, res) => {
   try {
     const { plan_id } = req.body;
@@ -278,4 +353,4 @@ const handleWebhook = async (req, res) => {
   }
 };
 
-module.exports = { getPlans, getCreditUsage, getCreditHistory, createOrder, verifyPayment, getPaymentHistory, handleWebhook };
+module.exports = { getPlans, getCreditUsage, getCreditHistory, deductCredits, createOrder, verifyPayment, getPaymentHistory, handleWebhook };

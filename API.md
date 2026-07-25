@@ -186,12 +186,27 @@ When `done: true` is returned, the user has answered all `TOTAL_QUESTIONS`; navi
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/balance` | Current credit balance |
-| GET | `/plans` | List active credit plans |
-| POST | `/purchase` | Start a Razorpay order — returns `{ orderId, amount, currency, key_id }` |
-| POST | `/verify` | Verify Razorpay payment signature, credit the account |
-| GET | `/transactions` | Paginated credit history |
+| GET | `/plans` | List active credit plans (public, no auth) |
+| GET | `/usage` | Credit summary — `{ total_purchased, total_spent, credits_left }` |
+| POST | `/deduct` | Spend credits — body `{ amount, action, project_id? }`. Atomic; `402` on insufficient balance |
+| POST | `/order` | Start a Razorpay order — returns `{ order_id, amount, currency, key_id, plan, is_mock }` |
+| POST | `/verify` | Verify Razorpay payment signature, credit the account (idempotent) |
+| GET | `/history` | Paginated credit ledger (credits + debits) |
+| GET | `/payments` | Paginated Razorpay payment history |
 | POST | `/webhook` | Razorpay webhook receiver (no auth, signature-verified) |
+
+**Deducting credits from the frontend.** Call `POST /api/credits/deduct` at the moment a credit-consuming action succeeds (scene generation, profiling, export, …):
+
+```jsonc
+// Request
+{ "amount": 5, "action": "Scene generation", "project_id": 12 }
+// 200
+{ "message": "Credits deducted", "transaction_id": 87, "credits_deducted": 5, "credits_left": 45 }
+// 402 — not enough credits
+{ "message": "Insufficient credits", "credits_left": 3, "credits_required": 5 }
+```
+
+The deduction is atomic and concurrency-safe, so the balance can never go negative even under simultaneous requests.
 
 ---
 

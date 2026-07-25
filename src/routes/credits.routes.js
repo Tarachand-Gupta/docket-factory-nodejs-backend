@@ -5,6 +5,7 @@ const {
   getPlans,
   getCreditUsage,
   getCreditHistory,
+  deductCredits,
   createOrder,
   verifyPayment,
   getPaymentHistory,
@@ -14,6 +15,7 @@ const {
 router.get('/plans', getPlans);
 router.get('/usage', protect, getCreditUsage);
 router.get('/history', protect, getCreditHistory);
+router.post('/deduct', protect, deductCredits);
 router.post('/order', protect, createOrder);
 router.post('/verify', protect, verifyPayment);
 router.get('/payments', protect, getPaymentHistory);

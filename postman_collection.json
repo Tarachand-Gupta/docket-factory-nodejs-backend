@@ -17,7 +17,8 @@
     { "key": "audioId",     "value": "1" },
     { "key": "docId",       "value": "1" },
     { "key": "questionId",  "value": "1" },
-    { "key": "wishlistId",  "value": "1" }
+    { "key": "wishlistId",  "value": "1" },
+    { "key": "personalityJobId", "value": "" }
   ],
   "item": [
     {
@@ -408,31 +409,49 @@
     },
     {
       "name": "Credits & Payments",
+      "description": "Credit balance, purchase (Razorpay) and spend. To deduct credits from anywhere in the app when a credit-consuming action succeeds, call **Deduct Credits**.",
       "item": [
-        {
-          "name": "Balance",
-          "request": {
-            "method": "GET",
-            "url": { "raw": "{{baseUrl}}/credits/balance", "host": ["{{baseUrl}}"], "path": ["credits", "balance"] }
-          }
-        },
         {
           "name": "Plans",
           "request": {
+            "auth": { "type": "noauth" },
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/credits/plans", "host": ["{{baseUrl}}"], "path": ["credits", "plans"] }
+            "url": { "raw": "{{baseUrl}}/credits/plans", "host": ["{{baseUrl}}"], "path": ["credits", "plans"] },
+            "description": "Public. Lists active credit plans (id, name, credits, price)."
           }
         },
         {
-          "name": "Purchase",
+          "name": "Usage (balance)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/credits/usage", "host": ["{{baseUrl}}"], "path": ["credits", "usage"] },
+            "description": "Returns `{ total_purchased, total_spent, credits_left }` for the authenticated user. Use `credits_left` as the balance to display."
+          }
+        },
+        {
+          "name": "Deduct Credits",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "url": { "raw": "{{baseUrl}}/credits/purchase", "host": ["{{baseUrl}}"], "path": ["credits", "purchase"] },
+            "url": { "raw": "{{baseUrl}}/credits/deduct", "host": ["{{baseUrl}}"], "path": ["credits", "deduct"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 5,\n  \"action\": \"Scene generation\",\n  \"project_id\": {{projectId}}\n}"
+            },
+            "description": "Spend credits. Call this the moment a credit-consuming action succeeds (scene generation, profiling, export, …).\n\n**Body**\n- `amount` (number, required, > 0) — credits to deduct\n- `action` (string, required) — human-readable label shown in credit history\n- `project_id` (number, optional) — attributes the spend to a project\n\n**Responses**\n- `200` → `{ message, transaction_id, credits_deducted, credits_left }`\n- `400` → invalid `amount` / missing `action`\n- `402` → `{ message: \"Insufficient credits\", credits_left, credits_required }`\n\nAtomic & concurrency-safe: the balance can never go negative even under simultaneous requests."
+          }
+        },
+        {
+          "name": "Create Order (purchase)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/credits/order", "host": ["{{baseUrl}}"], "path": ["credits", "order"] },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"plan_id\": 1\n}"
-            }
+            },
+            "description": "Creates a Razorpay order (or a mock order when Razorpay keys are unset). Returns `{ order_id, amount, currency, key_id, plan, is_mock }`. Open Razorpay checkout with these, then call **Verify Payment**."
           }
         },
         {
@@ -443,23 +462,41 @@
             "url": { "raw": "{{baseUrl}}/credits/verify", "host": ["{{baseUrl}}"], "path": ["credits", "verify"] },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"razorpay_order_id\": \"order_xxx\",\n  \"razorpay_payment_id\": \"pay_xxx\",\n  \"razorpay_signature\": \"sig_xxx\"\n}"
-            }
+              "raw": "{\n  \"order_id\": \"order_xxx\",\n  \"payment_id\": \"pay_xxx\",\n  \"razorpay_signature\": \"sig_xxx\",\n  \"payment_method\": \"UPI\"\n}"
+            },
+            "description": "Confirms a Razorpay payment and credits the account. Idempotent — a second call on a completed order returns `{ credits_added: 0 }`. Credits are also granted server-side by the webhook, so this is safe to skip if the user closes the tab."
           }
         },
         {
-          "name": "Transactions",
+          "name": "Credit History",
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/credits/transactions?page=1&limit=12",
+              "raw": "{{baseUrl}}/credits/history?page=1&limit=20",
               "host": ["{{baseUrl}}"],
-              "path": ["credits", "transactions"],
+              "path": ["credits", "history"],
               "query": [
                 { "key": "page", "value": "1" },
-                { "key": "limit", "value": "12" }
+                { "key": "limit", "value": "20" }
               ]
-            }
+            },
+            "description": "Paginated credit ledger (both `credit` and `debit` rows, each with `action`, `credits_used`, `type`, and `project_name` when attributed)."
+          }
+        },
+        {
+          "name": "Payment History",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/credits/payments?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["credits", "payments"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" }
+              ]
+            },
+            "description": "Paginated list of the user's Razorpay payments (plan, amount, credits_purchased, status)."
           }
         },
         {
@@ -476,7 +513,58 @@
               "mode": "raw",
               "raw": "{\n  \"event\": \"payment.captured\",\n  \"payload\": { }\n}"
             },
-            "description": "Razorpay-only. Signature is verified against the raw request bytes."
+            "description": "Razorpay-only. Signature is verified against the raw request bytes. Not called by the frontend."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Personality (Director Profiling)",
+      "item": [
+        {
+          "name": "Get Questions",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/personality/questions", "host": ["{{baseUrl}}"], "path": ["personality", "questions"] },
+            "description": "Returns the director-profiling questionnaire."
+          }
+        },
+        {
+          "name": "Submit Personality",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Auto-store the profiling job id for the status poll",
+                  "try {",
+                  "  const data = pm.response.json();",
+                  "  if (data && data.job_id) {",
+                  "    pm.collectionVariables.set('personalityJobId', data.job_id);",
+                  "  }",
+                  "} catch (e) { /* ignore */ }"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/personality", "host": ["{{baseUrl}}"], "path": ["personality"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"responses\": [\n    { \"question_order\": 1, \"answer\": \"a\" }\n  ],\n  \"creative_text\": \"A short free-text note about the director's style.\"\n}"
+            },
+            "description": "Submits questionnaire answers. Runs the scoring engine + LLM synthesis asynchronously and returns `{ job_id }`. Poll **Profiling Status**."
+          }
+        },
+        {
+          "name": "Profiling Status",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/personality/status/{{personalityJobId}}", "host": ["{{baseUrl}}"], "path": ["personality", "status", "{{personalityJobId}}"] },
+            "description": "Polls the profiling job started by **Submit Personality**."
           }
         }
       ]
